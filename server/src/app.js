@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { success } from './utils/apiResponse.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
+import categoriesRoutes from './routes/categoriesRoutes.js';
 
 const app = express();
 
@@ -14,6 +15,8 @@ app.use(express.json({ limit: '10kb' }));
 app.get('/api/health', (req, res) => {
   success(res, { status: 'ok' });
 });
+
+app.use('/api/categories', categoriesRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

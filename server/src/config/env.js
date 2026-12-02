@@ -1,6 +1,6 @@
 import 'dotenv/config';
 
-const required = ["CLIENT_URL", "DATABASE_URL"];
+const required = ["CLIENT_URL", "DATABASE_URL", "JWT_SECRET"];
 
 // Identify required environment variables that have not been configured
 const missing = required.filter((name) => !process.env[name]);
@@ -16,4 +16,6 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   clientUrl: process.env.CLIENT_URL,
   databaseUrl: process.env.DATABASE_URL,
+  jwtSecret: process.env.JWT_SECRET,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
 };

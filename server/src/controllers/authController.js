@@ -13,3 +13,7 @@ export async function login(req, res) {
   const result = await authService.login(req.body);
   success(res, result);
 }
+
+export function getMe(req, res) {
+  success(res, { user: req.user });
+}

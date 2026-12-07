@@ -8,3 +8,8 @@ export async function signup(req, res) {
 
   success(res, result, 201);
 }
+
+export async function login(req, res) {
+  const result = await authService.login(req.body);
+  success(res, result);
+}

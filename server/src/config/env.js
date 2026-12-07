@@ -1,6 +1,6 @@
 import 'dotenv/config';
 
-const required = ["CLIENT_URL", "DATABASE_URL", "JWT_SECRET"];
+const required = ["CLIENT_URL", "DATABASE_URL", "JWT_SECRET", "ANTHROPIC_API_KEY"];
 
 // Identify required environment variables that have not been configured
 const missing = required.filter((name) => !process.env[name]);
@@ -18,4 +18,6 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL,
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+  aiModelFast: process.env.AI_MODEL_FAST || 'claude-haiku-5-5'
 };

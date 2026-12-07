@@ -1,7 +1,8 @@
-
 import { prisma } from '../config/database.js';
 import { AppError } from '../utils/AppError.js';
 import { serializeExpense } from '../utils/serialize.js';
+import { listCategories } from './categoryService.js';
+import { categorizeExpense } from './aiService.js';
 
 // Define the expense fields and related category data returned by Prisma
 const expenseSelect = {
@@ -22,6 +23,22 @@ function rethrowKnownErrors(err) {
   throw err;
 }
 
+// Ask the AI for a category, falling back to "Other" if it fails or gives an unusable answer
+async function pickCategory(expense) {
+  const categories = await listCategories();
+  const names = categories.map((category) => category.name);
+
+  const chosen = await categorizeExpense(expense, names);
+  const match = categories.find((category) => category.name === chosen);
+
+  if (match) {
+    return { categoryId: match.id, aiCategorized: true };
+  }
+
+  const other = categories.find((category) => category.name === 'Other');
+  return { categoryId: other.id, aiCategorized: false };
+}
+
 // Find an active expense belonging to the specified user
 async function findOwnedExpense(userId, id) {
   const expense = await prisma.expense.findFirst({
@@ -38,9 +55,26 @@ async function findOwnedExpense(userId, id) {
 
 // Create a new expense and return its serialized representation
 export async function createExpense(userId, { description, amountKes, date, categoryId }) {
+  let finalCategoryId = categoryId;
+  let aiCategorized = false;
+
+  // No category supplied by the user, so let the AI choose one
+  if (!finalCategoryId) {
+    const pick = await pickCategory({ description, amountKes });
+    finalCategoryId = pick.categoryId;
+    aiCategorized = pick.aiCategorized;
+  }
+
   try {
     const expense = await prisma.expense.create({
-      data: { userId, description, amountKes, date: new Date(date), categoryId },
+      data: {
+        userId,
+        description,
+        amountKes,
+        date: new Date(date),
+        categoryId: finalCategoryId,
+        aiCategorized,
+      },
       select: expenseSelect,
     });
     return serializeExpense(expense);

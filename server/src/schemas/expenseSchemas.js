@@ -12,7 +12,7 @@ export const createExpenseSchema = z.object({
     .max(10000000, 'Amount is too large')
     .multipleOf(0.01, 'Amount can have at most 2 decimal places'),
   date: z.string().date('Date must be in YYYY-MM-DD format'),
-  categoryId: z.number('Category is required').int().positive(),
+  categoryId: z.number('categoryId must be a number').int().positive().optional(),
 });
 
 export const listExpensesSchema = z.object({

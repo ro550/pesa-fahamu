@@ -19,5 +19,6 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   anthropicApiKey: process.env.ANTHROPIC_API_KEY,
-  aiModelFast: process.env.AI_MODEL_FAST || 'claude-haiku-5-5'
+  aiModelFast: process.env.AI_MODEL_FAST || 'claude-haiku-5-5',
+  aiRateLimitPerHour: Number(process.env.AI_RATE_LIMIT_PER_HOUR) || 30
 };

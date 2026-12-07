@@ -22,3 +22,11 @@ export const listExpensesSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+export const updateExpenseSchema = createExpenseSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+
+export const expenseIdSchema = z.object({
+  id: z.coerce.number().int().positive('Invalid expense id'),
+});

@@ -6,6 +6,7 @@ import { success } from './utils/apiResponse.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import categoriesRoutes from './routes/categoriesRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import expensesRoutes from './routes/expensesRoutes.js';
 
 const app = express();
 
@@ -19,7 +20,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/categories', categoriesRoutes);
 app.use('/api/auth', authRoutes);
-
+app.use('/api/expenses', expensesRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

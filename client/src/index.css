@@ -38,3 +38,18 @@
     @apply inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-50 focus:ring-2 focus:ring-red-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
   }
 }
+
+@keyframes wrapped-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wrapped-in {
+  animation: wrapped-in 0.35s ease-out;
+}

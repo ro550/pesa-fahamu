@@ -6,6 +6,7 @@ import Expenses from './pages/Expenses.jsx';
 import Budgets from './pages/Budgets.jsx';
 import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
+import Wrapped from './pages/Wrapped.jsx';
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/budgets" element={<Budgets />} />
+          <Route path="/wrapped" element={<Wrapped />} />
         </Route>
       </Route>
 

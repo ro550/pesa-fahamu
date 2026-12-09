@@ -1,4 +1,5 @@
-import { LayoutDashboard, PiggyBank, Receipt, RotateCcw, Wallet } from 'lucide-react';
+
+import { Gift, LayoutDashboard, PiggyBank, Receipt, RotateCcw, Wallet } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { isDemo } from '../../services/api.js';
@@ -33,13 +34,20 @@ export default function Layout() {
               <LayoutDashboard size={16} aria-hidden="true" />
               Dashboard
             </NavLink>
+
             <NavLink to="/expenses" className={linkClass}>
               <Receipt size={16} aria-hidden="true" />
               Expenses
             </NavLink>
+
             <NavLink to="/budgets" className={linkClass}>
               <PiggyBank size={16} aria-hidden="true" />
               Budgets
+            </NavLink>
+
+            <NavLink to="/wrapped" className={linkClass}>
+              <Gift size={16} aria-hidden="true" />
+              Wrapped
             </NavLink>
           </nav>
 

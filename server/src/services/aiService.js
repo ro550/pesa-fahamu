@@ -15,13 +15,16 @@ const adviceResponseSchema = z.object({
   tips: z.array(z.string().trim().min(1)).min(1).max(6),
 });
 
-async function callClaude({ label, maxTokens, system, user }) {
-  const message = await anthropic.messages.create({
+async function callClaude({ label, maxTokens, system, user, temperature }) {
+  const params = {
     model: env.aiModelFast,
     max_tokens: maxTokens,
     system,
     messages: [{ role: 'user', content: user }],
-  });
+  };
+  if (temperature !== undefined) params.temperature = temperature;
+
+  const message = await anthropic.messages.create(params);
 
   console.log(
     `AI ${label} tokens: in=${message.usage.input_tokens} out=${message.usage.output_tokens}`,
@@ -36,8 +39,17 @@ function parseAdviceJson(rawText) {
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '')
     .trim();
-  const parsed = JSON.parse(cleaned);
-  return adviceResponseSchema.parse(parsed);
+
+  try {
+    return adviceResponseSchema.parse(JSON.parse(cleaned));
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return adviceResponseSchema.parse(JSON.parse(cleaned.slice(start, end + 1)));
+    }
+    throw new Error('AI response did not contain valid advice JSON');
+  }
 }
 
 function buildAdviceMetrics(aggregates) {
@@ -71,7 +83,7 @@ export async function categorizeExpense(expense, categoryNames) {
 
     return categoryNames.find((name) => name.toLowerCase() === answer) ?? null;
   } catch (err) {
-    console.error('AI categorization failed:', err.message);
+    console.error('AI categorization failed:', err.status ?? '', err.message);
     return null;
   }
 }
@@ -111,7 +123,7 @@ export async function getAdvice(userId, month) {
       generatedAt: new Date().toISOString(),
     };
   } catch (err) {
-    console.error('AI advice failed:', err.message);
+    console.error('AI advice failed:', err.status ?? '', err.message);
     throw new AppError(
       503,
       'AI_UNAVAILABLE',
@@ -158,33 +170,35 @@ export async function generateSummary(userId, month, force = false) {
     );
   }
 
-  if (!force) {
-    const existing = await prisma.monthlySummary.findUnique({
-      where: { userId_month: { userId, month } },
-    });
+  const existing = await prisma.monthlySummary.findUnique({
+    where: { userId_month: { userId, month } },
+  });
 
-    if (
-      existing &&
-      Math.abs(Number(existing.totalSpentKes) - aggregates.totalSpentKes) <= 0.01
-    ) {
-      return {
-        summary: serializeSummary(existing, aggregates.totalSpentKes),
-        cached: true,
-      };
-    }
+  if (
+    !force &&
+    existing &&
+    Math.abs(Number(existing.totalSpentKes) - aggregates.totalSpentKes) <= 0.01
+  ) {
+    return {
+      summary: serializeSummary(existing, aggregates.totalSpentKes),
+      cached: true,
+    };
   }
+
+  const previousSummary = force && existing ? existing.aiSummary : undefined;
 
   let aiSummary;
   try {
-    const { system, user } = buildSummaryPrompt(aggregates);
+    const { system, user } = buildSummaryPrompt(aggregates, { previousSummary });
     aiSummary = await callClaude({
       label: 'summary',
       maxTokens: 300,
       system,
       user,
+      temperature: previousSummary ? 0.7 : undefined,
     });
   } catch (err) {
-    console.error('AI summary failed:', err.message);
+    console.error('AI summary failed:', err.status ?? '', err.message);
     throw new AppError(
       503,
       'AI_UNAVAILABLE',

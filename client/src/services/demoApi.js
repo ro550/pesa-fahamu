@@ -278,38 +278,62 @@ function demoAdvice(month) {
   return { month, hasData: true, patterns, tips, metrics, generatedAt: new Date().toISOString() };
 }
 
-function demoSummaryText(agg) {
+function demoSummaryText(agg, variant = 0) {
   const top = agg.categories[0];
-  const parts = [];
+  const second = agg.categories[1];
+  const kept = agg.budgets.items.length - agg.overBudgets.length;
 
+  const comparison =
+    agg.changePercent !== null
+      ? agg.changePercent === 0
+        ? `Spending is right in line with ${agg.prevMonth} (${formatKes(agg.previousTotalKes)}).`
+        : `That is ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'more' : 'less'} than ${agg.prevMonth}'s ${formatKes(agg.previousTotalKes)}.`
+      : '';
+
+  const budgetLine =
+    agg.budgets.items.length > 0
+      ? agg.overBudgets.length === 0
+        ? `All ${kept} budgeted categories stayed within their limits.`
+        : `${kept} of ${agg.budgets.items.length} budgets stayed on track, while ${agg.overBudgets.map((b) => b.categoryName).join(', ')} went over limit.`
+      : 'No category budgets were set for this month.';
+
+  if (variant % 3 === 1) {
+    const lead = top
+      ? `${top.name} led your ${agg.month} spending at ${formatKes(top.totalKes)} (${top.percent}% of your ${formatKes(agg.totalSpentKes)} total)${second ? `, with ${second.name} next at ${formatKes(second.totalKes)}` : ''}.`
+      : `You recorded ${formatKes(agg.totalSpentKes)} across ${agg.expenseCount} expenses in ${agg.month}.`;
+    const pace = agg.forecast.isFinal
+      ? `Across ${agg.expenseCount} expenses, your final monthly total settled at ${formatKes(agg.totalSpentKes)}.`
+      : `At day ${agg.forecast.daysElapsed} of ${agg.forecast.daysInMonth}, your current pace projects to ${formatKes(agg.forecast.projectedTotalKes)} by month-end.`;
+    return [lead, comparison, pace, budgetLine].filter(Boolean).join(' ');
+  }
+
+  if (variant % 3 === 2) {
+    const opener =
+      agg.changePercent !== null
+        ? agg.changePercent > 0
+          ? `Your ${agg.month} spending is up ${agg.changePercent}% from ${agg.prevMonth}, reaching ${formatKes(agg.totalSpentKes)} across ${agg.expenseCount} entries.`
+          : agg.changePercent < 0
+            ? `You trimmed ${agg.month} spending by ${Math.abs(agg.changePercent)}% compared to ${agg.prevMonth}, totaling ${formatKes(agg.totalSpentKes)} across ${agg.expenseCount} entries.`
+            : `Your ${agg.month} spending matched ${agg.prevMonth} at ${formatKes(agg.totalSpentKes)} across ${agg.expenseCount} entries.`
+        : `You have logged ${agg.expenseCount} expenses totaling ${formatKes(agg.totalSpentKes)} in ${agg.month}.`;
+    const categoryNote = top
+      ? `${top.name} makes up the largest share at ${formatKes(top.totalKes)} (${top.percent}%).`
+      : '';
+    const paceNote = agg.forecast.isFinal ? '' : `Projected month-end total stands at ${formatKes(agg.forecast.projectedTotalKes)}.`;
+    return [opener, categoryNote, budgetLine, paceNote].filter(Boolean).join(' ');
+  }
+
+  const parts = [];
   if (agg.forecast.isFinal) {
-    parts.push(
-      `In ${agg.month}, you spent ${formatKes(agg.totalSpentKes)} across ${agg.expenseCount} recorded expenses.`,
-    );
+    parts.push(`In ${agg.month}, you spent ${formatKes(agg.totalSpentKes)} across ${agg.expenseCount} recorded expenses.`);
   } else {
     parts.push(
       `So far in ${agg.month} (day ${agg.forecast.daysElapsed} of ${agg.forecast.daysInMonth}), you have spent ${formatKes(agg.totalSpentKes)} and are on pace for ${formatKes(agg.forecast.projectedTotalKes)}.`,
     );
   }
-
-  if (agg.changePercent !== null) {
-    parts.push(
-      `That is ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'more' : 'less'} than ${agg.prevMonth}'s ${formatKes(agg.previousTotalKes)}.`,
-    );
-  }
-
-  if (top) {
-    parts.push(`${top.name} was your largest category at ${formatKes(top.totalKes)} (${top.percent}% of total spend).`);
-  }
-
-  if (agg.budgets.items.length > 0) {
-    const kept = agg.budgets.items.length - agg.overBudgets.length;
-    parts.push(
-      agg.overBudgets.length === 0
-        ? `All ${kept} budgeted categories stayed within their limits.`
-        : `${kept} of ${agg.budgets.items.length} budgets stayed on track, with ${agg.overBudgets.map((b) => b.categoryName).join(', ')} exceeding limit.`,
-    );
-  }
+  if (comparison) parts.push(comparison);
+  if (top) parts.push(`${top.name} was your largest category at ${formatKes(top.totalKes)} (${top.percent}% of total spend).`);
+  if (agg.budgets.items.length > 0) parts.push(budgetLine);
 
   return parts.join(' ');
 }
@@ -361,11 +385,14 @@ export async function handleDemoRequest(path, { method = 'GET', body } = {}) {
       return { summary: { ...existing, isStale: false }, cached: true };
     }
 
+    const nextVariant = existing ? ((existing.variant ?? 0) + 1) % 3 : 0;
+
     const saved = {
       id: existing?.id ?? data.nextId++,
       month,
       totalSpentKes: agg.totalSpentKes,
-      aiSummary: demoSummaryText(agg),
+      aiSummary: demoSummaryText(agg, nextVariant),
+      variant: nextVariant,
       createdAt: new Date().toISOString(),
       isStale: false,
     };

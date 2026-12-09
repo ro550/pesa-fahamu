@@ -10,15 +10,18 @@ export default function AiSummaryCard({ month }) {
   const [generated, setGenerated] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState('');
+  const [justUpdated, setJustUpdated] = useState(false);
 
   const summary = generated ?? cached.data?.summary ?? null;
 
   async function handleGenerate(force = false) {
     setGenerating(true);
     setGenError('');
+    setJustUpdated(false);
     try {
       const result = await generateMonthlySummary(month, { force });
       setGenerated(result.summary);
+      if (force) setJustUpdated(true);
     } catch (err) {
       setGenError(err.message);
     } finally {
@@ -64,9 +67,16 @@ export default function AiSummaryCard({ month }) {
 
           <p className="text-sm leading-relaxed text-slate-700">{summary.aiSummary}</p>
 
-          <p className="text-xs text-slate-400">
-            Saved on {formatDate(summary.createdAt.slice(0, 10))} for {formatMonth(month)}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>
+              Saved on {formatDate(summary.createdAt.slice(0, 10))} for {formatMonth(month)}
+            </span>
+            {justUpdated && (
+              <span role="status" className="font-medium text-emerald-700">
+                Summary refreshed
+              </span>
+            )}
+          </div>
         </>
       )}
 

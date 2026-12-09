@@ -39,3 +39,21 @@ export const aiLimiter = rateLimit({
       ),
     ),
 });
+
+// AI advice and summary generation: limited per user per hour to protect the API bill.
+export const aiInsightsLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: env.aiRateLimitPerHour,
+  keyGenerator: (req) => String(req.user.id),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+
+  handler: (req, res, next) =>
+    next(
+      new AppError(
+        429,
+        'RATE_LIMITED',
+        'AI insights limit reached for this hour. Please try again later.',
+      ),
+    ),
+});

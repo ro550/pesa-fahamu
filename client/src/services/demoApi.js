@@ -1,6 +1,7 @@
 import { buildInitialDemoBudgets, buildInitialDemoExpenses, DEMO_USER } from '../data/demoData.js';
 import { DEFAULT_CATEGORIES } from '../utils/categoryConfig.js';
-import { getCurrentMonthNairobi, getDaysInMonth, getPreviousMonths, getTodayNairobi } from '../utils/dateHelpers.js';
+import { getCurrentMonthNairobi, getDaysInMonth, getPreviousMonths, getTodayNairobi, shiftMonth } from '../utils/dateHelpers.js';
+import { formatKes } from '../utils/formatCurrency.js';
 
 // A tiny stand-in for the backend, used by "Try Live Demo". It answers the same
 // requests with the same response shapes, but keeps the data in this browser only.
@@ -41,6 +42,7 @@ function seed() {
     nextId: 1000,
     expenses: buildInitialDemoExpenses(),
     budgets: buildInitialDemoBudgets(getCurrentMonthNairobi()),
+    summaries: {},
   };
 }
 
@@ -52,6 +54,7 @@ function load() {
     memory = null;
   }
   if (!memory) memory = seed();
+  if (!memory.summaries) memory.summaries = {};
   return memory;
 }
 
@@ -157,6 +160,160 @@ function listBudgets(month) {
   };
 }
 
+function demoAggregates(month) {
+  const current = getCurrentMonthNairobi();
+  if (month > current) throw fail(400, 'Cannot analyze a future month');
+
+  const prevMonth = shiftMonth(month, -1);
+  const currentBreakdown = breakdown(month);
+  const prevBreakdown = breakdown(prevMonth);
+  const budgets = listBudgets(month);
+  const monthForecast = forecast(month);
+  const monthExpenses = load().expenses.filter((e) => inMonth(e, month));
+
+  let weekdayTotal = 0;
+  let weekendTotal = 0;
+  for (const e of monthExpenses) {
+    const dow = new Date(`${e.date}T00:00:00Z`).getUTCDay();
+    if (dow === 0 || dow === 6) weekendTotal += e.amountKes;
+    else weekdayTotal += e.amountKes;
+  }
+
+  const [year, mon] = month.split('-').map(Number);
+  let weekdayDays = 0;
+  let weekendDays = 0;
+  for (let d = 1; d <= monthForecast.daysElapsed; d++) {
+    const dow = new Date(Date.UTC(year, mon - 1, d)).getUTCDay();
+    if (dow === 0 || dow === 6) weekendDays++;
+    else weekdayDays++;
+  }
+
+  const changePercent =
+    prevBreakdown.totalKes > 0
+      ? Math.round(((currentBreakdown.totalKes - prevBreakdown.totalKes) / prevBreakdown.totalKes) * 1000) / 10
+      : null;
+
+  const overBudgets = budgets.items.filter((b) => b.status === 'over');
+  const warningBudgets = budgets.items.filter((b) => b.status === 'warning');
+
+  return {
+    month,
+    prevMonth,
+    totalSpentKes: currentBreakdown.totalKes,
+    expenseCount: monthExpenses.length,
+    previousTotalKes: prevBreakdown.totalKes,
+    changePercent,
+    categories: currentBreakdown.categories,
+    budgets,
+    overBudgets,
+    warningBudgets,
+    forecast: monthForecast,
+    weekdayAvgPerDayKes: weekdayDays > 0 ? round2(weekdayTotal / weekdayDays) : 0,
+    weekendAvgPerDayKes: weekendDays > 0 ? round2(weekendTotal / weekendDays) : 0,
+    weekdayTotalKes: round2(weekdayTotal),
+    weekendTotalKes: round2(weekendTotal),
+  };
+}
+
+function demoAdvice(month) {
+  const agg = demoAggregates(month);
+  const metrics = {
+    totalSpentKes: agg.totalSpentKes,
+    expenseCount: agg.expenseCount,
+    previousTotalKes: agg.previousTotalKes,
+    changePercent: agg.changePercent,
+    topCategory: agg.categories[0] ?? null,
+    weekdayTotalKes: agg.weekdayTotalKes,
+    weekendTotalKes: agg.weekendTotalKes,
+    weekdayAvgPerDayKes: agg.weekdayAvgPerDayKes,
+    weekendAvgPerDayKes: agg.weekendAvgPerDayKes,
+    overBudgetCount: agg.overBudgets.length,
+    totalBudgets: agg.budgets.items.length,
+  };
+
+  if (agg.expenseCount === 0) {
+    return { month, hasData: false, patterns: [], tips: [], metrics, generatedAt: new Date().toISOString() };
+  }
+
+  const top = agg.categories[0];
+  const second = agg.categories[1];
+  const patterns = [
+    `${top.name} leads your spending at ${formatKes(top.totalKes)} (${top.percent}% of total spend)${
+      second ? `, followed by ${second.name} at ${formatKes(second.totalKes)}` : ''
+    }.`,
+    agg.weekendAvgPerDayKes > agg.weekdayAvgPerDayKes
+      ? `Weekend spending averages ${formatKes(agg.weekendAvgPerDayKes)} per day compared to ${formatKes(agg.weekdayAvgPerDayKes)} on weekdays.`
+      : `Weekday spending averages ${formatKes(agg.weekdayAvgPerDayKes)} per day compared to ${formatKes(agg.weekendAvgPerDayKes)} on weekends.`,
+  ];
+
+  if (agg.changePercent !== null) {
+    patterns.push(
+      `Total spend is ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'higher' : 'lower'} than ${agg.prevMonth} (${formatKes(agg.previousTotalKes)}).`,
+    );
+  }
+
+  const tips = [];
+  if (agg.overBudgets.length > 0) {
+    const worst = agg.overBudgets[0];
+    tips.push(
+      `Your ${worst.categoryName} budget is over by ${formatKes(worst.spentKes - worst.limitKes)} — pause non-essential ${worst.categoryName.toLowerCase()} purchases for the rest of the month.`,
+    );
+  } else if (agg.warningBudgets.length > 0) {
+    const tight = agg.warningBudgets[0];
+    tips.push(
+      `${tight.categoryName} is at ${tight.percentUsed}% of its limit with ${formatKes(tight.remainingKes)} left; set a weekly cap for the remaining days.`,
+    );
+  } else {
+    tips.push('You are currently within all active category budgets — keep logging daily M-Pesa and cash spends to stay on track.');
+  }
+
+  if (agg.weekendAvgPerDayKes > agg.weekdayAvgPerDayKes) {
+    tips.push('Set a fixed weekend allowance before Friday evening so dining and rides stay predictable.');
+  } else {
+    tips.push('Review recurring weekday expenses like lunch and commutes — small daily savings add up over 20 workdays.');
+  }
+
+  tips.push('Automate your Savings or SACCO transfer right after payday before discretionary spending begins.');
+
+  return { month, hasData: true, patterns, tips, metrics, generatedAt: new Date().toISOString() };
+}
+
+function demoSummaryText(agg) {
+  const top = agg.categories[0];
+  const parts = [];
+
+  if (agg.forecast.isFinal) {
+    parts.push(
+      `In ${agg.month}, you spent ${formatKes(agg.totalSpentKes)} across ${agg.expenseCount} recorded expenses.`,
+    );
+  } else {
+    parts.push(
+      `So far in ${agg.month} (day ${agg.forecast.daysElapsed} of ${agg.forecast.daysInMonth}), you have spent ${formatKes(agg.totalSpentKes)} and are on pace for ${formatKes(agg.forecast.projectedTotalKes)}.`,
+    );
+  }
+
+  if (agg.changePercent !== null) {
+    parts.push(
+      `That is ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'more' : 'less'} than ${agg.prevMonth}'s ${formatKes(agg.previousTotalKes)}.`,
+    );
+  }
+
+  if (top) {
+    parts.push(`${top.name} was your largest category at ${formatKes(top.totalKes)} (${top.percent}% of total spend).`);
+  }
+
+  if (agg.budgets.items.length > 0) {
+    const kept = agg.budgets.items.length - agg.overBudgets.length;
+    parts.push(
+      agg.overBudgets.length === 0
+        ? `All ${kept} budgeted categories stayed within their limits.`
+        : `${kept} of ${agg.budgets.items.length} budgets stayed on track, with ${agg.overBudgets.map((b) => b.categoryName).join(', ')} exceeding limit.`,
+    );
+  }
+
+  return parts.join(' ');
+}
+
 // ---- the request handler ----
 export async function handleDemoRequest(path, { method = 'GET', body } = {}) {
   const url = new URL(path, 'http://demo.local');
@@ -171,6 +328,51 @@ export async function handleDemoRequest(path, { method = 'GET', body } = {}) {
   if (route === '/analytics/breakdown') return breakdown(query.get('month'));
   if (route === '/analytics/trend') return trend(Number(query.get('months') || 6));
   if (route === '/analytics/forecast') return forecast(query.get('month'));
+
+  if (route === '/ai/advice' && method === 'POST') {
+    return demoAdvice(body?.month || getCurrentMonthNairobi());
+  }
+
+  const summaryMatch = route.match(/^\/ai\/summary\/(\d{4}-\d{2})$/);
+  if (summaryMatch && method === 'GET') {
+    const month = summaryMatch[1];
+    if (month > getCurrentMonthNairobi()) throw fail(400, 'Cannot view summary for a future month');
+    const existing = data.summaries[month];
+    if (!existing) throw fail(404, 'No AI summary generated for this month yet');
+    const currentTotal = breakdown(month).totalKes;
+    return {
+      summary: {
+        ...existing,
+        isStale: Math.abs(currentTotal - existing.totalSpentKes) > 0.01,
+      },
+    };
+  }
+
+  if (route === '/ai/summary' && method === 'POST') {
+    const month = body?.month || getCurrentMonthNairobi();
+    const force = Boolean(body?.force);
+    const agg = demoAggregates(month);
+    if (agg.expenseCount === 0) {
+      throw fail(400, 'Add at least one expense for this month before generating a summary');
+    }
+
+    const existing = data.summaries[month];
+    if (!force && existing && Math.abs(existing.totalSpentKes - agg.totalSpentKes) <= 0.01) {
+      return { summary: { ...existing, isStale: false }, cached: true };
+    }
+
+    const saved = {
+      id: existing?.id ?? data.nextId++,
+      month,
+      totalSpentKes: agg.totalSpentKes,
+      aiSummary: demoSummaryText(agg),
+      createdAt: new Date().toISOString(),
+      isStale: false,
+    };
+    data.summaries[month] = saved;
+    save();
+    return { summary: saved, cached: false };
+  }
 
   if (route === '/expenses' && method === 'GET') {
     const categoryId = Number(query.get('categoryId')) || null;

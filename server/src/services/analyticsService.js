@@ -1,6 +1,7 @@
 import { prisma } from '../config/database.js';
 import { AppError } from '../utils/AppError.js';
 import { listCategories } from './categoryService.js';
+import { listBudgets } from './budgetService.js';
 import { addMonths, currentMonth, daysInMonth, monthRange, todayInNairobi } from '../utils/dates.js';
 
 const round2 = (value) => Math.round(value * 100) / 100;
@@ -103,5 +104,109 @@ export async function getForecast(userId, month) {
     daysInMonth: days,
     projectedTotalKes: projected,
     isFinal,
+  };
+}
+
+// Count how many weekdays and weekend days occurred in the elapsed portion of a month.
+function countElapsedDayTypes(month, daysElapsed) {
+  const [year, mon] = month.split('-').map(Number);
+  let weekdayDays = 0;
+  let weekendDays = 0;
+
+  for (let day = 1; day <= daysElapsed; day++) {
+    const dow = new Date(Date.UTC(year, mon - 1, day)).getUTCDay();
+    if (dow === 0 || dow === 6) weekendDays++;
+    else weekdayDays++;
+  }
+
+  return { weekdayDays, weekendDays };
+}
+
+// Compute aggregated financial metrics for a month (no raw expense descriptions).
+export async function getMonthlyAggregates(userId, month) {
+  const current = currentMonth();
+  if (month > current) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Cannot analyze a future month');
+  }
+
+  const prevMonth = addMonths(month, -1);
+  const { start, end } = monthRange(month);
+  const { start: prevStart, end: prevEnd } = monthRange(prevMonth);
+
+  const [breakdown, budgets, forecast, monthExpenses, prevAggregate] = await Promise.all([
+    getBreakdown(userId, month),
+    listBudgets(userId, month),
+    getForecast(userId, month),
+    prisma.expense.findMany({
+      where: { userId, deletedAt: null, date: { gte: start, lt: end } },
+      select: { amountKes: true, date: true },
+    }),
+    prisma.expense.aggregate({
+      where: { userId, deletedAt: null, date: { gte: prevStart, lt: prevEnd } },
+      _sum: { amountKes: true },
+      _count: { _all: true },
+    }),
+  ]);
+
+  let weekdayTotal = 0;
+  let weekdayCount = 0;
+  let weekendTotal = 0;
+  let weekendCount = 0;
+  let biggestExpenseKes = 0;
+
+  for (const row of monthExpenses) {
+    const amount = Number(row.amountKes);
+    if (amount > biggestExpenseKes) biggestExpenseKes = amount;
+
+    const dow = row.date.getUTCDay();
+    if (dow === 0 || dow === 6) {
+      weekendTotal += amount;
+      weekendCount++;
+    } else {
+      weekdayTotal += amount;
+      weekdayCount++;
+    }
+  }
+
+  const { weekdayDays, weekendDays } = countElapsedDayTypes(month, forecast.daysElapsed);
+  const previousTotalKes = round2(Number(prevAggregate._sum.amountKes ?? 0));
+  const changePercent =
+    previousTotalKes > 0
+      ? Math.round(((breakdown.totalKes - previousTotalKes) / previousTotalKes) * 1000) / 10
+      : null;
+
+  const overBudgetCount = budgets.items.filter((item) => item.status === 'over').length;
+  const warningBudgetCount = budgets.items.filter((item) => item.status === 'warning').length;
+
+  return {
+    month,
+    previousMonth: prevMonth,
+    totalSpentKes: breakdown.totalKes,
+    expenseCount: monthExpenses.length,
+    biggestExpenseKes: round2(biggestExpenseKes),
+    previousTotalKes,
+    previousExpenseCount: prevAggregate._count._all,
+    changePercent,
+    categories: breakdown.categories,
+    budgets: {
+      totalLimitKes: budgets.totalLimitKes,
+      totalSpentKes: budgets.totalSpentKes,
+      totalBudgets: budgets.items.length,
+      overBudgetCount,
+      warningBudgetCount,
+      keptBudgetCount: budgets.items.length - overBudgetCount,
+      items: budgets.items,
+    },
+    forecast,
+    pace: {
+      weekdayTotalKes: round2(weekdayTotal),
+      weekdayCount,
+      weekdayDays,
+      weekdayAvgPerDayKes: weekdayDays > 0 ? round2(weekdayTotal / weekdayDays) : 0,
+      weekendTotalKes: round2(weekendTotal),
+      weekendCount,
+      weekendDays,
+      weekendAvgPerDayKes: weekendDays > 0 ? round2(weekendTotal / weekendDays) : 0,
+    },
   };
 }

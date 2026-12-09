@@ -1,5 +1,5 @@
 
-import { Gift, LayoutDashboard, PiggyBank, Receipt, RotateCcw, Wallet } from 'lucide-react';
+import { Gift, LayoutDashboard, PiggyBank, Receipt, RotateCcw, Sparkles, Wallet } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { isDemo } from '../../services/api.js';
@@ -29,7 +29,7 @@ export default function Layout() {
             pesa-fahamu
           </span>
 
-          <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto" aria-label="Main">
+          <nav className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto" aria-label="Main">
             <NavLink to="/" end className={linkClass}>
               <LayoutDashboard size={16} aria-hidden="true" />
               Dashboard
@@ -43,6 +43,11 @@ export default function Layout() {
             <NavLink to="/budgets" className={linkClass}>
               <PiggyBank size={16} aria-hidden="true" />
               Budgets
+            </NavLink>
+
+            <NavLink to="/insights" className={linkClass}>
+              <Sparkles size={16} aria-hidden="true" />
+              Insights
             </NavLink>
 
             <NavLink to="/wrapped" className={linkClass}>

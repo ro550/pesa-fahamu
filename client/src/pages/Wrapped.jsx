@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import AiSummaryCard from '../components/wrapped/AiSummaryCard.jsx';
 import WrappedStory from '../components/wrapped/WrappedStory.jsx';
 import { EmptyState, ErrorMessage, Loading } from '../components/ui/Feedback.jsx';
 import { useFetch } from '../hooks/useFetch.js';
@@ -56,7 +57,10 @@ export default function Wrapped() {
 
       {wrapped.data &&
         (hasSpending ? (
-          <WrappedStory key={month} month={month} data={wrapped.data} />
+          <>
+            <WrappedStory key={month} month={month} data={wrapped.data} />
+            <AiSummaryCard key={`summary-${month}`} month={month} />
+          </>
         ) : (
           <div className="card">
             <EmptyState title={`No expenses in ${formatMonth(month)}`}>

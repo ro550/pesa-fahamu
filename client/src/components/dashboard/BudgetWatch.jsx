@@ -1,3 +1,4 @@
+
 import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorMessage, Loading } from '../ui/Feedback.jsx';
@@ -18,6 +19,7 @@ function StatusPill({ item }) {
       </span>
     );
   }
+
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
       <CircleCheck size={12} aria-hidden="true" />
@@ -27,8 +29,8 @@ function StatusPill({ item }) {
 }
 
 // The five budgets closest to (or past) their limit for the chosen month.
-export default function BudgetWatch({ month }) {
-  const budgets = useFetch(() => listBudgets(month), [month]);
+export default function BudgetWatch({ month, refreshKey }) {
+  const budgets = useFetch(() => listBudgets(month), [month, refreshKey]);
   const items = budgets.data?.items.slice(0, 5) ?? [];
 
   return (

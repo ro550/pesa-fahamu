@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import BudgetWatch from '../components/dashboard/BudgetWatch.jsx';
 import RecentExpenses from '../components/dashboard/RecentExpenses.jsx';
 import CategoryPieChart from '../components/charts/CategoryPieChart.jsx';
+import QuickAddExpense from '../components/dashboard/QuickAddExpense.jsx';
 import MonthlyTrendChart from '../components/charts/MonthlyTrendChart.jsx';
 import { EmptyState, ErrorMessage, Loading } from '../components/ui/Feedback.jsx';
 import { useFetch } from '../hooks/useFetch.js';
@@ -25,9 +26,12 @@ export default function Dashboard() {
   const thisMonth = currentMonthString();
   const [month, setMonth] = useState(thisMonth);
 
-  const breakdown = useFetch(() => getBreakdown(month), [month]);
-  const forecast = useFetch(() => getForecast(month), [month]);
-  const trend = useFetch(() => getTrend(6), []);
+  // Bumped after a quick add so every card on the page loads fresh numbers.
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const breakdown = useFetch(() => getBreakdown(month), [month, refreshKey]);
+  const forecast = useFetch(() => getForecast(month), [month, refreshKey]);
+  const trend = useFetch(() => getTrend(6), [refreshKey]);
 
   const total = breakdown.data?.totalKes;
   const topCategory = breakdown.data?.categories[0];
@@ -62,6 +66,8 @@ export default function Dashboard() {
           />
         </div>
       </div>
+
+      <QuickAddExpense onAdded={() => setRefreshKey((key) => key + 1)} />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Spent" value={total === undefined ? '—' : formatKes(total)} />
@@ -110,8 +116,8 @@ export default function Dashboard() {
 
       {/* Budget monitoring and recent expenses */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <BudgetWatch month={month} />
-        <RecentExpenses month={month} />
+        <BudgetWatch month={month} refreshKey={refreshKey} />
+        <RecentExpenses month={month} refreshKey={refreshKey} />
       </div>
     </div>
   );

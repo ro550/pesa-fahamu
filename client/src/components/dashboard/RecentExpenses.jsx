@@ -1,3 +1,4 @@
+
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorMessage, Loading } from '../ui/Feedback.jsx';
@@ -8,13 +9,13 @@ import { formatDate, formatMonth } from '../../utils/dates.js';
 import { formatKes } from '../../utils/formatCurrency.js';
 
 // The latest five expenses in the chosen month.
-export default function RecentExpenses({ month }) {
+export default function RecentExpenses({ month, refreshKey }) {
   const [year, monthNumber] = month.split('-').map(Number);
   const lastDay = String(new Date(year, monthNumber, 0).getDate()).padStart(2, '0');
 
   const expenses = useFetch(
     () => listExpenses({ from: `${month}-01`, to: `${month}-${lastDay}`, pageSize: 5 }),
-    [month],
+    [month, refreshKey],
   );
 
   return (

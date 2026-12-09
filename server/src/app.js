@@ -8,6 +8,7 @@ import categoriesRoutes from './routes/categoriesRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import expensesRoutes from './routes/expensesRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
+import budgetsRoutes from './routes/budgetsRoutes.js';
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use('/api/categories', categoriesRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/expenses', expensesRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/budgets', budgetsRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

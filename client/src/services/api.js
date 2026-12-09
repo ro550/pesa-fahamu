@@ -1,3 +1,4 @@
+import { handleDemoRequest } from './demoApi.js';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 const TOKEN_KEY = 'pesa-fahamu-token';
 
@@ -5,6 +6,10 @@ const TOKEN_KEY = 'pesa-fahamu-token';
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+
+// "Try Live Demo" stores this instead of a real login token.
+export const DEMO_TOKEN = 'demo';
+export const isDemo = () => getToken() === DEMO_TOKEN;
 
 export class ApiError extends Error {
   constructor(message, status, code) {
@@ -17,6 +22,8 @@ export class ApiError extends Error {
 // Every call to the backend goes through here: base URL, auth header and
 // the standard { success, data } / { success, error } response format.
 export async function request(path, { method = 'GET', body, auth = true } = {}) {
+    // In demo mode nothing leaves the browser: the sample data answers instead of the server.
+  if (isDemo()) return handleDemoRequest(path, { method, body });
   const headers = {};
   const token = getToken();
 

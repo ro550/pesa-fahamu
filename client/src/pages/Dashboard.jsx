@@ -1,5 +1,8 @@
+
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import BudgetWatch from '../components/dashboard/BudgetWatch.jsx';
+import RecentExpenses from '../components/dashboard/RecentExpenses.jsx';
 import CategoryPieChart from '../components/charts/CategoryPieChart.jsx';
 import MonthlyTrendChart from '../components/charts/MonthlyTrendChart.jsx';
 import { EmptyState, ErrorMessage, Loading } from '../components/ui/Feedback.jsx';
@@ -103,6 +106,12 @@ export default function Dashboard() {
           {trend.error && <ErrorMessage message={trend.error} onRetry={trend.reload} />}
           {trend.data && <MonthlyTrendChart months={trend.data.months} selectedMonth={month} />}
         </section>
+      </div>
+
+      {/* Budget monitoring and recent expenses */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BudgetWatch month={month} />
+        <RecentExpenses month={month} />
       </div>
     </div>
   );

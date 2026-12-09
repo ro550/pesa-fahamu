@@ -1,6 +1,6 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { clearToken, getToken, setToken } from '../services/api.js';
+import { clearToken, DEMO_TOKEN, getToken, setToken } from '../services/api.js';
 import * as authService from '../services/auth.js';
 
 const AuthContext = createContext(null);
@@ -32,13 +32,19 @@ export function AuthProvider({ children }) {
     setToken(data.token);
     setUser(data.user);
   }
-
+  
+  // Skips the server: requests are answered by the local sample data (see services/demoApi.js).
+  async function startDemo() {
+    setToken(DEMO_TOKEN);
+    const data = await authService.getMe();
+    setUser(data.user);
+  }
   function logout() {
     clearToken();
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, signup, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, signup, startDemo, logout }}>{children}</AuthContext.Provider>;
 }
 
 // Custom hook for accessing authentication state and actions across components.

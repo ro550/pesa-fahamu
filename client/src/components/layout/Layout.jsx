@@ -1,6 +1,6 @@
 
 import { Gift, LayoutDashboard, PiggyBank, Receipt, RotateCcw, Sparkles, Wallet } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { isDemo } from '../../services/api.js';
 import { resetDemoData } from '../../services/demoApi.js';
@@ -17,6 +17,7 @@ function handleReset() {
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
 
   return (
     <div className="min-h-screen">
@@ -79,7 +80,7 @@ export default function Layout() {
         </div>
       )}
 
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main key={location.pathname} className="route-enter mx-auto max-w-5xl px-4 py-6">
         <Outlet />
       </main>
     </div>

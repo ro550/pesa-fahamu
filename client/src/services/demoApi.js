@@ -43,6 +43,7 @@ function seed() {
     expenses: buildInitialDemoExpenses(),
     budgets: buildInitialDemoBudgets(getCurrentMonthNairobi()),
     summaries: {},
+    adviceVariants: {},
   };
 }
 
@@ -55,6 +56,7 @@ function load() {
   }
   if (!memory) memory = seed();
   if (!memory.summaries) memory.summaries = {};
+  if (!memory.adviceVariants) memory.adviceVariants = {};
   return memory;
 }
 
@@ -215,7 +217,7 @@ function demoAggregates(month) {
   };
 }
 
-function demoAdvice(month) {
+function demoAdvice(month, variant = 0) {
   const agg = demoAggregates(month);
   const metrics = {
     totalSpentKes: agg.totalSpentKes,
@@ -237,18 +239,35 @@ function demoAdvice(month) {
 
   const top = agg.categories[0];
   const second = agg.categories[1];
+  const secondCategory = second ? `, followed by ${second.name} at ${formatKes(second.totalKes)}` : '';
   const patterns = [
-    `${top.name} leads your spending at ${formatKes(top.totalKes)} (${top.percent}% of total spend)${
-      second ? `, followed by ${second.name} at ${formatKes(second.totalKes)}` : ''
-    }.`,
-    agg.weekendAvgPerDayKes > agg.weekdayAvgPerDayKes
-      ? `Weekend spending averages ${formatKes(agg.weekendAvgPerDayKes)} per day compared to ${formatKes(agg.weekdayAvgPerDayKes)} on weekdays.`
-      : `Weekday spending averages ${formatKes(agg.weekdayAvgPerDayKes)} per day compared to ${formatKes(agg.weekendAvgPerDayKes)} on weekends.`,
+    variant === 1
+      ? `Your biggest spending area is ${top.name} at ${formatKes(top.totalKes)}, or ${top.percent}% of your total${secondCategory}.`
+      : variant === 2
+        ? `${top.name} accounts for ${top.percent}% of your spending (${formatKes(top.totalKes)}) and ranks first${secondCategory}.`
+        : `${top.name} leads your spending at ${formatKes(top.totalKes)} (${top.percent}% of total spend)${secondCategory}.`,
+    variant === 1
+      ? `Your daily average is ${formatKes(agg.weekdayAvgPerDayKes)} on weekdays and ${formatKes(agg.weekendAvgPerDayKes)} on weekends.`
+      : variant === 2
+        ? agg.weekendAvgPerDayKes === agg.weekdayAvgPerDayKes
+          ? `Weekday and weekend spending are level at ${formatKes(agg.weekdayAvgPerDayKes)} per day.`
+          : agg.weekendAvgPerDayKes > agg.weekdayAvgPerDayKes
+            ? `A weekend day averages ${formatKes(agg.weekendAvgPerDayKes)}, higher than the weekday average of ${formatKes(agg.weekdayAvgPerDayKes)}.`
+            : `A weekday averages ${formatKes(agg.weekdayAvgPerDayKes)}, higher than the weekend average of ${formatKes(agg.weekendAvgPerDayKes)}.`
+        : agg.weekendAvgPerDayKes > agg.weekdayAvgPerDayKes
+          ? `Weekend spending averages ${formatKes(agg.weekendAvgPerDayKes)} per day compared to ${formatKes(agg.weekdayAvgPerDayKes)} on weekdays.`
+          : `Weekday spending averages ${formatKes(agg.weekdayAvgPerDayKes)} per day compared to ${formatKes(agg.weekendAvgPerDayKes)} on weekends.`,
   ];
 
   if (agg.changePercent !== null) {
     patterns.push(
-      `Total spend is ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'higher' : 'lower'} than ${agg.prevMonth} (${formatKes(agg.previousTotalKes)}).`,
+      variant === 1
+        ? `Compared with ${agg.prevMonth}, spending is ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'higher' : 'lower'} (${formatKes(agg.previousTotalKes)} then).`
+        : variant === 2
+          ? agg.changePercent === 0
+            ? `Your total matches ${agg.prevMonth} at ${formatKes(agg.previousTotalKes)}.`
+            : `You spent ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'more' : 'less'} than in ${agg.prevMonth}, when the total was ${formatKes(agg.previousTotalKes)}.`
+          : `Total spend is ${Math.abs(agg.changePercent)}% ${agg.changePercent > 0 ? 'higher' : 'lower'} than ${agg.prevMonth} (${formatKes(agg.previousTotalKes)}).`,
     );
   }
 
@@ -256,24 +275,56 @@ function demoAdvice(month) {
   if (agg.overBudgets.length > 0) {
     const worst = agg.overBudgets[0];
     tips.push(
-      `Your ${worst.categoryName} budget is over by ${formatKes(worst.spentKes - worst.limitKes)} — pause non-essential ${worst.categoryName.toLowerCase()} purchases for the rest of the month.`,
+      variant === 1
+        ? `Prioritize bringing ${worst.categoryName} spending back under its limit; it is currently over by ${formatKes(worst.spentKes - worst.limitKes)}.`
+        : variant === 2
+          ? `Avoid extra ${worst.categoryName.toLowerCase()} purchases this month: that budget is ${formatKes(worst.spentKes - worst.limitKes)} over its limit.`
+          : `Your ${worst.categoryName} budget is over by ${formatKes(worst.spentKes - worst.limitKes)} — pause non-essential ${worst.categoryName.toLowerCase()} purchases for the rest of the month.`,
     );
   } else if (agg.warningBudgets.length > 0) {
     const tight = agg.warningBudgets[0];
     tips.push(
-      `${tight.categoryName} is at ${tight.percentUsed}% of its limit with ${formatKes(tight.remainingKes)} left; set a weekly cap for the remaining days.`,
+      variant === 1
+        ? `You have ${formatKes(tight.remainingKes)} left in your ${tight.categoryName} budget (${tight.percentUsed}% used); consider a weekly spending cap.`
+        : variant === 2
+          ? `Keep optional ${tight.categoryName.toLowerCase()} spending in check: only ${formatKes(tight.remainingKes)} remains in that budget.`
+          : `${tight.categoryName} is at ${tight.percentUsed}% of its limit with ${formatKes(tight.remainingKes)} left; set a weekly cap for the remaining days.`,
     );
   } else {
-    tips.push('You are currently within all active category budgets — keep logging daily M-Pesa and cash spends to stay on track.');
+    tips.push(
+      variant === 1
+        ? 'Your active category budgets are on track. Keep recording cash and M-Pesa expenses to maintain an accurate picture.'
+        : variant === 2
+          ? 'No category budget is over its limit right now; check your spending regularly so you can stay on course.'
+          : 'You are currently within all active category budgets — keep logging daily M-Pesa and cash spends to stay on track.',
+    );
   }
 
   if (agg.weekendAvgPerDayKes > agg.weekdayAvgPerDayKes) {
-    tips.push('Set a fixed weekend allowance before Friday evening so dining and rides stay predictable.');
+    tips.push(
+      variant === 1
+        ? `Plan a weekend allowance ahead of time; weekend spending averages ${formatKes(agg.weekendAvgPerDayKes)} per day.`
+        : variant === 2
+          ? 'Decide on a dining and transport limit before the weekend starts to keep higher weekend spending predictable.'
+          : 'Set a fixed weekend allowance before Friday evening so dining and rides stay predictable.',
+    );
   } else {
-    tips.push('Review recurring weekday expenses like lunch and commutes — small daily savings add up over 20 workdays.');
+    tips.push(
+      variant === 1
+        ? `Review weekday costs: they average ${formatKes(agg.weekdayAvgPerDayKes)} per day, so small reductions can add up.`
+        : variant === 2
+          ? 'Set a daily target for weekday lunch and transport, then compare your actual spending against it.'
+          : 'Review recurring weekday expenses like lunch and commutes — small daily savings add up over 20 workdays.',
+    );
   }
 
-  tips.push('Automate your Savings or SACCO transfer right after payday before discretionary spending begins.');
+  tips.push(
+    variant === 1
+      ? 'Move a planned amount into savings or your SACCO soon after payday, before discretionary spending.'
+      : variant === 2
+        ? 'Treat your Savings or SACCO contribution as a fixed bill and transfer it at the start of each pay cycle.'
+        : 'Automate your Savings or SACCO transfer right after payday before discretionary spending begins.',
+  );
 
   return { month, hasData: true, patterns, tips, metrics, generatedAt: new Date().toISOString() };
 }
@@ -354,7 +405,12 @@ export async function handleDemoRequest(path, { method = 'GET', body } = {}) {
   if (route === '/analytics/forecast') return forecast(query.get('month'));
 
   if (route === '/ai/advice' && method === 'POST') {
-    return demoAdvice(body?.month || getCurrentMonthNairobi());
+    const month = body?.month || getCurrentMonthNairobi();
+    const variant = data.adviceVariants[month] ?? 0;
+    data.adviceVariants[month] = (variant + 1) % 3;
+    save();
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    return demoAdvice(month, variant);
   }
 
   const summaryMatch = route.match(/^\/ai\/summary\/(\d{4}-\d{2})$/);

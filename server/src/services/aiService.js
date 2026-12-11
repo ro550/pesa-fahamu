@@ -15,14 +15,13 @@ const adviceResponseSchema = z.object({
   tips: z.array(z.string().trim().min(1)).min(1).max(6),
 });
 
-async function callClaude({ label, maxTokens, system, user, temperature }) {
+async function callClaude({ label, maxTokens, system, user }) {
   const params = {
     model: env.aiModelFast,
     max_tokens: maxTokens,
     system,
     messages: [{ role: 'user', content: user }],
   };
-  if (temperature !== undefined) params.temperature = temperature;
 
   const message = await anthropic.messages.create(params);
 
@@ -195,7 +194,6 @@ export async function generateSummary(userId, month, force = false) {
       maxTokens: 300,
       system,
       user,
-      temperature: previousSummary ? 0.7 : undefined,
     });
   } catch (err) {
     console.error('AI summary failed:', err.status ?? '', err.message);

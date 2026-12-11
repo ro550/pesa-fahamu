@@ -24,6 +24,13 @@ export default function Insights() {
 
   const data = advice.data;
   const metrics = data?.metrics;
+  const updatedAt = data?.generatedAt
+    ? new Date(data.generatedAt).toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : null;
 
   let monthComparison = 'No prior month data';
   if (metrics && metrics.changePercent !== null) {
@@ -147,10 +154,23 @@ export default function Insights() {
             </section>
           </div>
 
-          <p className="text-xs text-slate-400">
-            Generated from aggregated monthly totals only; individual expense descriptions are never shared for advice.
-          </p>
+          <div className="space-y-1">
+            {updatedAt && (
+              <p role="status" className="text-xs text-slate-400">
+                Insights updated at {updatedAt}
+              </p>
+            )}
+            <p className="text-xs text-slate-400">
+              Generated from aggregated monthly totals only; individual expense descriptions are never shared for advice.
+            </p>
+          </div>
         </>
+      )}
+
+      {data && !data.hasData && updatedAt && (
+        <p role="status" className="text-xs text-slate-400">
+          Insights updated at {updatedAt}
+        </p>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import AuthShell from '../components/auth/AuthShell.jsx';
 import Field from '../components/ui/Field.jsx';
@@ -10,6 +11,7 @@ export default function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,17 +66,30 @@ export default function Signup() {
           onChange={(event) => setEmail(event.target.value)}
         />
         <div>
-          <Field
-            label="Password"
-            id="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={72}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <label htmlFor="password" className="label">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              id="password"
+              className="input pr-10"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              required
+              minLength={8}
+              maxLength={72}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
           <p className="mt-1 text-xs text-slate-500">At least 8 characters.</p>
         </div>
 

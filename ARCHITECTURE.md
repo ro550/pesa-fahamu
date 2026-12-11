@@ -404,7 +404,7 @@ client/
   index.html
   vite.config.js       # react + @tailwindcss/vite plugins
   .env, .env.example
-  vercel.json          # to add at deployment (see section 7)
+  vercel.json          # SPA route fallback for Vercel
   package.json
 ```
 
@@ -483,7 +483,7 @@ VITE_API_URL=http://localhost:4000/api
 
 ### To do at deployment time
 - [ ] **`app.set('trust proxy', 1)` in `app.js`.** Railway sits behind a proxy, so without it the rate limiters see every user as the same IP.
-- [ ] **Add `client/vercel.json`** so refreshing `/expenses` does not 404:
+- [x] **Add `client/vercel.json`** so refreshing `/expenses` does not 404:
   ```json
   { "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
   ```
